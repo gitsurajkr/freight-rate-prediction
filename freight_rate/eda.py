@@ -28,8 +28,14 @@ def data_quality_summary(train: pd.DataFrame, validation: pd.DataFrame) -> dict:
         "validation_rows": len(validation),
         "train_dates": [str(train["date"].min().date()), str(train["date"].max().date())],
         "validation_dates": [str(validation["date"].min().date()), str(validation["date"].max().date())],
-        "missing_weight": {"train": int(train["weight"].isna().sum()), "validation": int(validation["weight"].isna().sum())},
-        "negative_weight": {"train": int((train["weight"] < 0).sum()), "validation": int((validation["weight"] < 0).sum())},
+        "missing_weight": {
+            "train": int(train["weight"].isna().sum()),
+            "validation": int(validation["weight"].isna().sum()),
+        },
+        "negative_weight": {
+            "train": int((train["weight"] < 0).sum()),
+            "validation": int((validation["weight"] < 0).sum()),
+        },
         "weight_at_47500_cap": int((train["weight"].abs() == 47_500).sum()),
         "missing_market_index": {
             "train": int(train["market_index"].isna().sum()),
@@ -105,7 +111,8 @@ def main() -> None:
 
     summary = data_quality_summary(train, validation)
     quote_table = quote_signal_by_month(train, validation)
-    summary["quote_signal_by_month"] = quote_table.round(3).to_dict(orient="records")
+    # Round-trip through to_json so NaN becomes null (NaN is not valid JSON).
+    summary["quote_signal_by_month"] = json.loads(quote_table.round(3).to_json(orient="records"))
 
     (config.REPORTS_DIR / "eda_summary.json").write_text(json.dumps(summary, indent=2))
     plot_quote_signal(quote_table, config.REPORTS_DIR / "quote_signal_by_month.png")

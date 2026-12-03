@@ -3,6 +3,7 @@
 Run after the pipeline and score.py:
     python -m freight_rate.eda
     python -m freight_rate.pipeline
+    python -m freight_rate.ablations
     python score.py --predictions validation_predictions.csv --december-predictions data/december_chart_inputs.csv
     python scripts/build_report.py
 """
@@ -23,10 +24,10 @@ CHART = ROOT / "scorer_results" / "candidate_december.png"
 def add_table(document: Document, frame: pd.DataFrame) -> None:
     table = document.add_table(rows=1, cols=len(frame.columns))
     table.style = "Light Grid Accent 1"
-    for cell, name in zip(table.rows[0].cells, frame.columns):
+    for cell, name in zip(table.rows[0].cells, frame.columns, strict=True):
         cell.text = str(name)
     for _, row in frame.iterrows():
-        for cell, value in zip(table.add_row().cells, row):
+        for cell, value in zip(table.add_row().cells, row, strict=True):
             cell.text = f"{value:,.2f}" if isinstance(value, float) else str(value)
     for row in table.rows:
         for cell in row.cells:
@@ -40,8 +41,39 @@ def bullets(document: Document, items: list[str]) -> None:
         document.add_paragraph(item, style="List Bullet")
 
 
+def add_ablation_section(doc: Document, ablations: pd.DataFrame) -> None:
+    """Compare the final model with the alternatives it rejects (freight_rate/ablations.py)."""
+    metrics = ["MAE", "MAPE", "MedAPE"]
+    ahead = ablations[ablations["gap_months"] == 1]
+    mean_ahead = ahead.groupby("variant", sort=False)[metrics].mean().reset_index()
+    august = ahead[ahead["test_month"] == 8][["variant", *metrics]]
+
+    doc.add_heading("Alternatives tested", level=2)
+    doc.add_paragraph(
+        "Each variant changes one thing versus the final model and uses the same 1-2 months ahead "
+        "backtest. Mean over Aug-Oct:"
+    )
+    add_table(doc, mean_ahead)
+    doc.add_paragraph("")
+    doc.add_paragraph("August only, the one training month where quote_signal behaves like Nov-Dec:")
+    add_table(doc, august)
+    doc.add_paragraph("")
+    bullets(
+        doc,
+        [
+            "quote_signal looks slightly helpful on average only because September is a leak month. "
+            "In August, where it behaves as it does in validation, it makes predictions clearly worse, "
+            "so it is excluded.",
+            "Without the trend term, errors rise sharply: trees alone keep predicting the average past level.",
+            "A day-number feature is competitive one month ahead but degrades two months ahead, "
+            "because trees carry the last training level forward unchanged.",
+        ],
+    )
+
+
 def main() -> None:
-    for path in (REPORTS / "metrics.json", REPORTS / "eda_summary.json", CHART):
+    required = [REPORTS / "metrics.json", REPORTS / "eda_summary.json", REPORTS / "ablations.csv", CHART]
+    for path in required:
         if not path.exists():
             sys.exit(f"Missing {path.relative_to(ROOT)}: run the steps in this script's docstring first.")
 
@@ -49,6 +81,7 @@ def main() -> None:
     eda = json.loads((REPORTS / "eda_summary.json").read_text())
     backtest = pd.read_csv(REPORTS / "time_backtest.csv")
     cities = pd.read_csv(REPORTS / "unseen_city_check.csv")
+    ablations = pd.read_csv(REPORTS / "ablations.csv")
     final = metrics["final_model"]
 
     model_rows = backtest[backtest["model"] == "lightgbm"]
@@ -82,13 +115,42 @@ def main() -> None:
     )
     issues = pd.DataFrame(
         [
-            ["Negative weight", f"{eda['negative_weight']['train']} train / {eda['negative_weight']['validation']} val", "Sign error: take absolute value"],
-            ["Missing weight", f"{eda['missing_weight']['train']} / {eda['missing_weight']['validation']}", "Left missing; LightGBM routes NaN natively"],
-            ["Weight capped at 47,500 lb", f"{eda['weight_at_47500_cap']} train", "Kept; weight has little effect on rate"],
-            ["Missing market_index", f"{eda['missing_market_index']['train']} / {eda['missing_market_index']['validation']}", "Filled with that day's average index"],
-            ["Distance floored at 70 mi", f"{eda['distance_at_70_floor']} train", "Kept; rates match the stated distance"],
-            ["Rate per mile < $1 or > $5", f"{eda['rate_per_mile_below_1'] + eda['rate_per_mile_above_5']} train", f"Label errors: {final['outliers_removed']} rows dropped by a first-pass model"],
-            ["Cities not in training", f"{len(eda['unseen_validation_cities'])} cities, {eda['validation_rows_touching_unseen_city']:,} val rows", "Use coordinates, not city names, as features"],
+            [
+                "Negative weight",
+                f"{eda['negative_weight']['train']} train / {eda['negative_weight']['validation']} val",
+                "Sign error: take absolute value",
+            ],
+            [
+                "Missing weight",
+                f"{eda['missing_weight']['train']} / {eda['missing_weight']['validation']}",
+                "Left missing; LightGBM routes NaN natively",
+            ],
+            [
+                "Weight capped at 47,500 lb",
+                f"{eda['weight_at_47500_cap']} train",
+                "Kept; weight has little effect on rate",
+            ],
+            [
+                "Missing market_index",
+                f"{eda['missing_market_index']['train']} / {eda['missing_market_index']['validation']}",
+                "Filled with that day's average index",
+            ],
+            [
+                "Distance floored at 70 mi",
+                f"{eda['distance_at_70_floor']} train",
+                "Kept; rates match the stated distance",
+            ],
+            [
+                "Rate per mile < $1 or > $5",
+                f"{eda['rate_per_mile_below_1'] + eda['rate_per_mile_above_5']} train",
+                f"Label errors: {final['outliers_removed']} rows dropped by a first-pass model",
+            ],
+            [
+                "Cities not in training",
+                f"{len(eda['unseen_validation_cities'])} cities, "
+                f"{eda['validation_rows_touching_unseen_city']:,} val rows",
+                "Use coordinates, not city names, as features",
+            ],
             ["quote_signal leakage", "5 of 10 training months", "Feature dropped (see below)"],
         ],
         columns=["Issue", "Count", "Handling"],
@@ -122,20 +184,15 @@ def main() -> None:
             "Target: log(posted_rate). Errors scale with load size, and the log target makes them proportional.",
             "Features: " + ", ".join(final["features"]) + ".",
             "Step 1, outlier screen: a quick first-pass model drops training rows more than ~1.5x away from its fit.",
-            f"Step 2, trend: the slope of out-of-fold residuals against date, {final['trend_pct_per_30_days']:+.2f}% per 30 days on the full data.",
+            "Step 2, trend: the slope of out-of-fold residuals against date, "
+            f"{final['trend_pct_per_30_days']:+.2f}% per 30 days on the full data.",
             "Step 3, LightGBM on the detrended log rate. The prediction adds the trend back and converts with exp().",
             "Why LightGBM: it captures nonlinear distance, equipment and regional effects, handles missing values "
             "natively, and trains in seconds on 48k rows. Trees cannot extrapolate in time, which is why the "
             "trend is modelled separately.",
         ],
     )
-    doc.add_paragraph(
-        "Alternatives tried during exploration on the same backtest: including quote_signal, adding a raw "
-        "day-number feature, recency weighting, and a recent-level offset. Including quote_signal made August "
-        "(the month like validation) worse. The day-number feature performed well on 1-month-ahead tests but "
-        "broke down 2 months ahead because it carried a stale level forward. The detrended model was the "
-        "most stable across both horizons."
-    )
+    add_ablation_section(doc, ablations)
 
     doc.add_heading("Validation and data split", level=1)
     bullets(
@@ -146,8 +203,8 @@ def main() -> None:
             "Gap 0 tests the month right after training. Gap 1 skips a month, so predictions are 1-2 months ahead, "
             "matching the Nov-Dec validation after an October cut-off.",
             "Unseen-city check: hold out 8 random cities entirely (3 repeats), since 8 validation cities are new.",
-            "Test months are scored on all rows, including suspected label errors, so RMSE is dominated by those few rows. "
-            "MAE and median APE are the more informative metrics.",
+            "Test months are scored on all rows, including suspected label errors, "
+            "so RMSE is dominated by those few rows. MAE and median APE are the more informative metrics.",
             "The final model is trained on all January to October data.",
         ],
     )
@@ -169,10 +226,11 @@ def main() -> None:
     bullets(
         doc,
         [
-            "The trend is linear and fitted on 10 months. It is reasonable over a 2-month horizon but should not be extrapolated far.",
+            "The trend is linear and fitted on 10 months. It is reasonable over a 2-month horizon "
+            "but should not be extrapolated far.",
             "There is no December in training, so any seasonal holiday effect is not modelled.",
-            "City coordinates are inconsistent for a few lanes (e.g., New Orleans to Shreveport is 7 miles by coordinates), "
-            "so the stated distance is trusted over coordinate-derived distance.",
+            "City coordinates are inconsistent for a few lanes (e.g., New Orleans to Shreveport is 7 miles "
+            "by coordinates), so the stated distance is trusted over coordinate-derived distance.",
         ],
     )
 

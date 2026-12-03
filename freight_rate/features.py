@@ -23,8 +23,16 @@ def days_since_reference(dates: pd.Series) -> np.ndarray:
     return (dates - REFERENCE_DATE).dt.days.to_numpy()
 
 
-def build_features(loads: pd.DataFrame, daily_index: pd.Series) -> pd.DataFrame:
-    """Return the model feature matrix for cleaned loads."""
+def build_features(
+    loads: pd.DataFrame,
+    daily_index: pd.Series,
+    feature_names: list[str] = FEATURES,
+) -> pd.DataFrame:
+    """Return the model feature matrix for cleaned loads.
+
+    feature_names may also include "quote_signal" or "day_number", which
+    the final model excludes; scripts/ablations.py uses them to show why.
+    """
     day_level = loads["date"].map(daily_index)
     if day_level.isna().any():
         missing = loads.loc[day_level.isna(), "date"].dt.date.unique()
@@ -49,4 +57,8 @@ def build_features(loads: pd.DataFrame, daily_index: pd.Series) -> pd.DataFrame:
     )
     if features["equipment"].isna().any():
         raise ValueError("Unknown equipment type in input")
-    return features[FEATURES]
+    if "quote_signal" in feature_names:
+        features["quote_signal"] = loads["quote_signal"]
+    if "day_number" in feature_names:
+        features["day_number"] = days_since_reference(loads["date"])
+    return features[feature_names]

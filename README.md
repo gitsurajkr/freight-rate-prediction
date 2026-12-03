@@ -5,19 +5,25 @@ Predicts `posted_rate` for freight loads. Assessment instructions are in
 
 ## Quick start
 
+Requires Python 3.10+ (tested on 3.12).
+
 ```bash
 python -m venv .venv && source .venv/bin/activate
 python -m pip install -r requirements.txt
 
 python -m freight_rate.eda          # data findings -> reports/eda_summary.json + figures
 python -m freight_rate.pipeline     # backtests, final model, both prediction files
+python -m freight_rate.ablations    # rejected alternatives -> reports/ablations.csv (~8 min)
 python score.py --predictions validation_predictions.csv \
                 --december-predictions data/december_chart_inputs.csv
 python scripts/build_report.py      # reports/report.docx
 python -m pytest -q                 # unit tests
+ruff check . && ruff format --check .
 ```
 
 `python -m freight_rate.pipeline --skip-validation` only trains and predicts (about 1 minute).
+
+CI (`.github/workflows/ci.yml`) runs lint, the unit tests, and the pipeline plus scorer on every push.
 
 ## Outputs
 
@@ -28,6 +34,7 @@ python -m pytest -q                 # unit tests
 | `scorer_results/candidate_december.png` | Chart made by `score.py` |
 | `reports/report.docx` | Approach, data split, validation results, December chart |
 | `reports/time_backtest.csv`, `reports/unseen_city_check.csv`, `reports/metrics.json` | Validation results |
+| `reports/ablations.csv` | Backtests of the rejected alternatives |
 
 ## Project layout
 
@@ -40,6 +47,7 @@ freight_rate/
   validation.py  time backtests, unseen-city check, metrics
   eda.py         reproducible data findings and figures
   pipeline.py    end-to-end run
+  ablations.py   backtests of rejected design choices
 scripts/build_report.py
 tests/
 ```
@@ -56,7 +64,7 @@ tests/
 - The **daily average** `market_index` tracks the daily rate level closely (corr ~0.7). It is computed
   across train and validation rows (features only, no target), which also gives real
   market values for every December chart date.
-- After accounting for the market index, rates drift upward ~0.3-0.5% per month.
+- After accounting for the market index, rates drift upward ~0.5% per month.
 - 8 validation cities never appear in training, so cities enter the model via lat/lon.
 
 **Data-quality handling**
@@ -97,3 +105,15 @@ Backtest mean over Aug-Oct (from `reports/time_backtest.csv`):
 RMSE stays around $620 for every model because test months are scored on all rows,
 including the ~1% of loads with likely-wrong labels. The final model trains on all
 Jan-Oct data, drops 677 outlier rows and uses a trend of +0.53% per 30 days.
+
+**Rejected alternatives** (`reports/ablations.csv`, 1-2 months ahead):
+
+| Variant | MAE, Aug-Oct mean ($) | MAE, August ($) |
+|---|---|---|
+| Final model | 114 | 92 |
+| + `quote_signal` | 110 | 130 |
+| No trend term | 153 | 116 |
+| Day-number feature instead of trend | 130 | 159 |
+
+`quote_signal` only helps on average because September is a leak month. In August, the
+month where it behaves as it does in Nov-Dec, it makes errors 41% worse.

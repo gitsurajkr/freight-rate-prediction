@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from freight_rate.config import FEATURES
 from freight_rate.data import attach_coordinates, city_coordinates, clean_loads
 from freight_rate.features import build_features, daily_market_index
 from freight_rate.model import FreightRateModel
@@ -100,3 +101,17 @@ def test_regression_metrics_values():
     metrics = regression_metrics(np.array([100.0, 200.0]), np.array([110.0, 180.0]))
     assert metrics["MAE"] == pytest.approx(15)
     assert metrics["MAPE"] == pytest.approx(10)
+
+
+def test_ablation_features_are_opt_in():
+    loads = make_loads(20)
+    daily = daily_market_index([loads])
+    extra = build_features(loads, daily, FEATURES + ["quote_signal", "day_number"])
+    assert extra["quote_signal"].equals(loads["quote_signal"])
+    assert extra["day_number"].min() >= 0
+
+
+def test_model_without_detrend_has_zero_trend():
+    loads = make_loads(300)
+    model = FreightRateModel(daily_market_index([loads]), params={"n_estimators": 50}, detrend=False).fit(loads)
+    assert model.trend_per_day == 0.0

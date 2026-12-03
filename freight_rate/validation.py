@@ -1,5 +1,7 @@
 """Out-of-time and unseen-city validation of the rate model."""
 
+from collections.abc import Callable
+
 import numpy as np
 import pandas as pd
 
@@ -30,19 +32,21 @@ def time_backtest(
     daily_index: pd.Series,
     test_months: list[int],
     gap_months: int = 0,
+    make_model: Callable[[pd.Series], FreightRateModel] = FreightRateModel,
 ) -> pd.DataFrame:
     """Expanding-window backtest: train on months before the test month.
 
     gap_months leaves months out between train and test. With gap 1 the
     model forecasts ~1-2 months ahead, like the Nov-Dec validation set
-    after an October training cut-off.
+    after an October training cut-off. make_model builds the model from the
+    daily index; ablations pass variants of FreightRateModel here.
     """
     month = loads["date"].dt.month
     rows = []
     for test_month in test_months:
         train = loads[month < test_month - gap_months]
         test = loads[month == test_month]
-        model = FreightRateModel(daily_index).fit(train)
+        model = make_model(daily_index).fit(train)
         actual = test[config.TARGET].to_numpy()
         rows.append(
             {

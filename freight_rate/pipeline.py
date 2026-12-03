@@ -33,7 +33,11 @@ def run_validation(train: pd.DataFrame, daily_index: pd.Series) -> dict:
     print("\nUnseen-city check:")
     print(cities.drop(columns="held_out_cities").round(2).to_string(index=False))
     return {
-        "time_backtest_mean": backtests.groupby(["gap_months", "model"])[metric_cols].mean().round(2).reset_index().to_dict(orient="records"),
+        "time_backtest_mean": backtests.groupby(["gap_months", "model"])[metric_cols]
+        .mean()
+        .round(2)
+        .reset_index()
+        .to_dict(orient="records"),
         "unseen_city_mean": cities[metric_cols].mean().round(2).to_dict(),
     }
 
@@ -71,7 +75,9 @@ def main() -> None:
     daily_index = daily_market_index([train, validation])
     coordinates = city_coordinates([train, validation])
 
-    summary = {}
+    # Start from the saved summary so --skip-validation keeps earlier validation results.
+    metrics_path = config.REPORTS_DIR / "metrics.json"
+    summary = json.loads(metrics_path.read_text()) if metrics_path.exists() else {}
     if not args.skip_validation:
         summary["validation"] = run_validation(train, daily_index)
 
@@ -86,7 +92,7 @@ def main() -> None:
 
     write_validation_predictions(model, validation)
     write_december_predictions(model, coordinates)
-    (config.REPORTS_DIR / "metrics.json").write_text(json.dumps(summary, indent=2))
+    metrics_path.write_text(json.dumps(summary, indent=2))
 
 
 if __name__ == "__main__":

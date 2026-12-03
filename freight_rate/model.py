@@ -21,27 +21,37 @@ class FreightRateModel:
     Prediction = exp(tree output + trend * days since REFERENCE_DATE).
     """
 
-    def __init__(self, daily_index: pd.Series, params: dict | None = None):
+    def __init__(
+        self,
+        daily_index: pd.Series,
+        params: dict | None = None,
+        features: list[str] = config.FEATURES,
+        detrend: bool = True,
+    ):
+        # features and detrend exist for ablations; defaults are the final model.
         self.daily_index = daily_index
         self.params = {**config.LGBM_PARAMS, **(params or {})}
+        self.features = features
+        self.detrend = detrend
         self.trend_per_day = 0.0
         self.n_outliers_removed = 0
         self._booster: lgb.LGBMRegressor | None = None
 
     def fit(self, loads: pd.DataFrame) -> "FreightRateModel":
         loads = self._drop_outliers(loads)
-        features = build_features(loads, self.daily_index)
+        features = build_features(loads, self.daily_index, self.features)
         log_rate = np.log(loads[config.TARGET].to_numpy())
         days = days_since_reference(loads["date"])
 
-        self.trend_per_day = self._estimate_trend(features, log_rate, days)
+        if self.detrend:
+            self.trend_per_day = self._estimate_trend(features, log_rate, days)
         self._booster = self._regressor().fit(features, log_rate - self.trend_per_day * days)
         return self
 
     def predict(self, loads: pd.DataFrame) -> np.ndarray:
         if self._booster is None:
             raise RuntimeError("Call fit() before predict()")
-        features = build_features(loads, self.daily_index)
+        features = build_features(loads, self.daily_index, self.features)
         days = days_since_reference(loads["date"])
         return np.exp(self._booster.predict(features) + self.trend_per_day * days)
 
@@ -57,7 +67,7 @@ class FreightRateModel:
         About 1% of rates are 2-7x too high or low for their lane, which
         looks like data-entry error. A first-pass fit flags them.
         """
-        features = build_features(loads, self.daily_index)
+        features = build_features(loads, self.daily_index, self.features)
         log_rate = np.log(loads[config.TARGET].to_numpy())
         screen = self._regressor(config.SCREEN_ESTIMATORS).fit(features, log_rate)
         keep = np.abs(log_rate - screen.predict(features)) < config.OUTLIER_LOG_THRESHOLD

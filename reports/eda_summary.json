@@ -89,12 +89,12 @@
     },
     {
       "month": 11,
-      "share_matches_rate": NaN,
+      "share_matches_rate": null,
       "corr_with_log_distance": 0.009
     },
     {
       "month": 12,
-      "share_matches_rate": NaN,
+      "share_matches_rate": null,
       "corr_with_log_distance": 0.013
     }
   ]

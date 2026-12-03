@@ -1,0 +1,12 @@
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+# score.py is the provided scorer: keep it unmodified.
+extend-exclude = ["score.py"]
+
+[tool.ruff.lint]
+# Pyflakes, pycodestyle, isort, bugbear, pyupgrade, numpy rules.
+select = ["F", "E", "W", "I", "B", "UP", "NPY"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
