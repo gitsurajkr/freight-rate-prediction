@@ -1,0 +1,101 @@
+{
+  "train_rows": 48000,
+  "validation_rows": 12000,
+  "train_dates": [
+    "2025-01-01",
+    "2025-10-31"
+  ],
+  "validation_dates": [
+    "2025-11-01",
+    "2025-12-31"
+  ],
+  "missing_weight": {
+    "train": 300,
+    "validation": 165
+  },
+  "negative_weight": {
+    "train": 292,
+    "validation": 145
+  },
+  "weight_at_47500_cap": 1204,
+  "missing_market_index": {
+    "train": 374,
+    "validation": 249
+  },
+  "distance_at_70_floor": 48,
+  "rate_per_mile_below_1": 329,
+  "rate_per_mile_above_5": 317,
+  "unseen_validation_cities": [
+    "Allentown",
+    "Charlotte",
+    "Chicago",
+    "Jackson",
+    "Knoxville",
+    "Laredo",
+    "Norfolk",
+    "San Diego"
+  ],
+  "validation_rows_touching_unseen_city": 1447,
+  "quote_signal_by_month": [
+    {
+      "month": 1,
+      "share_matches_rate": 0.924,
+      "corr_with_log_distance": -0.82
+    },
+    {
+      "month": 2,
+      "share_matches_rate": 0.926,
+      "corr_with_log_distance": -0.816
+    },
+    {
+      "month": 3,
+      "share_matches_rate": 0.933,
+      "corr_with_log_distance": -0.794
+    },
+    {
+      "month": 4,
+      "share_matches_rate": 0.071,
+      "corr_with_log_distance": 0.809
+    },
+    {
+      "month": 5,
+      "share_matches_rate": 0.069,
+      "corr_with_log_distance": 0.825
+    },
+    {
+      "month": 6,
+      "share_matches_rate": 0.943,
+      "corr_with_log_distance": -0.798
+    },
+    {
+      "month": 7,
+      "share_matches_rate": 0.067,
+      "corr_with_log_distance": 0.808
+    },
+    {
+      "month": 8,
+      "share_matches_rate": 0.099,
+      "corr_with_log_distance": 0.018
+    },
+    {
+      "month": 9,
+      "share_matches_rate": 0.935,
+      "corr_with_log_distance": -0.803
+    },
+    {
+      "month": 10,
+      "share_matches_rate": 0.069,
+      "corr_with_log_distance": 0.821
+    },
+    {
+      "month": 11,
+      "share_matches_rate": NaN,
+      "corr_with_log_distance": 0.009
+    },
+    {
+      "month": 12,
+      "share_matches_rate": NaN,
+      "corr_with_log_distance": 0.013
+    }
+  ]
+}

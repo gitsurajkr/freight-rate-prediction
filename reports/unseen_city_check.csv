@@ -1,0 +1,4 @@
+seed,held_out_cities,train_rows,test_rows,MAE,RMSE,MAPE,MedAPE
+0,"Providence, Austin, Albuquerque, Kansas City, Detroit, Dallas, Amarillo, Lubbock",39053,8947,96.99087953330364,542.6701410851686,4.379583440665792,1.8065220541810108
+1,"St. Louis, Hartford, Amarillo, Toledo, Richmond, Birmingham, New York, Jacksonville",36565,11435,89.30977701979478,531.1250368653625,4.215254058240287,1.6311493049990338
+2,"Bakersfield, Corpus Christi, Phoenix, Reno, Dayton, Indianapolis, Harrisburg, Baltimore",37137,10863,120.82874938662692,775.1044062891696,4.441773906408154,1.5295519132852387

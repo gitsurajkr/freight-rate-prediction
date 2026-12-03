@@ -1,0 +1,60 @@
+{
+  "validation": {
+    "time_backtest_mean": [
+      {
+        "gap_months": 0,
+        "model": "baseline",
+        "MAE": 233.25,
+        "RMSE": 669.52,
+        "MAPE": 10.49,
+        "MedAPE": 6.96
+      },
+      {
+        "gap_months": 0,
+        "model": "lightgbm",
+        "MAE": 104.29,
+        "RMSE": 627.93,
+        "MAPE": 4.63,
+        "MedAPE": 1.86
+      },
+      {
+        "gap_months": 1,
+        "model": "baseline",
+        "MAE": 232.1,
+        "RMSE": 668.81,
+        "MAPE": 10.47,
+        "MedAPE": 6.93
+      },
+      {
+        "gap_months": 1,
+        "model": "lightgbm",
+        "MAE": 114.0,
+        "RMSE": 630.63,
+        "MAPE": 5.0,
+        "MedAPE": 2.33
+      }
+    ],
+    "unseen_city_mean": {
+      "MAE": 102.38,
+      "RMSE": 616.3,
+      "MAPE": 4.35,
+      "MedAPE": 1.66
+    }
+  },
+  "final_model": {
+    "training_rows": 48000,
+    "outliers_removed": 677,
+    "trend_pct_per_30_days": 0.525,
+    "features": [
+      "log_distance",
+      "equipment",
+      "weight",
+      "pickup_lat",
+      "pickup_lon",
+      "delivery_lat",
+      "delivery_lon",
+      "market_index",
+      "daily_market_index"
+    ]
+  }
+}
